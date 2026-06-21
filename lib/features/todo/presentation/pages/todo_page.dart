@@ -1,139 +1,58 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:smart_todo/features/todo/domain/entities/todo.dart';
 
+import '../dialog/dialog_widget.dart';
 import '../providers/todo_provider.dart';
+import '../widgets/todo_item.dart';
 
 class TodoPage extends ConsumerStatefulWidget {
-
   const TodoPage({super.key});
 
   @override
-  ConsumerState<TodoPage> createState() =>
-      _TodoPageState();
+  ConsumerState<TodoPage> createState() => _TodoPageState();
 }
 
-class _TodoPageState
-    extends ConsumerState<TodoPage> {
-
-  @override
-  void initState() {
-    super.initState();
-
-    Future.microtask(() {
-      ref.read(todoProvider.notifier)
-          .loadTodos();
-    });
-  }
-
+class _TodoPageState extends ConsumerState<TodoPage> {
   @override
   Widget build(BuildContext context) {
-
-    final todos = ref.watch(todoProvider);
+    final todosAsync = ref.watch(todoProvider);
 
     return Scaffold(
+      appBar: AppBar(title: const Text('Todo App')),
 
-      appBar: AppBar(
-        title: const Text('Todo App'),
-      ),
+      body: todosAsync.when(
+        data: (todos) {
+          if (todos.isEmpty) {
+            return const Center(child: Text("No Todos Found"));
+          }
 
-      body: ListView.builder(
+          return ListView.builder(
+            itemCount: todos.length,
+            itemBuilder: (context, index) {
+              final todo = todos[index];
 
-        itemCount: todos.length,
-
-        itemBuilder: (context,index) {
-
-          final todo = todos[index];
-
-          return CheckboxListTile(
-
-            value: todo.completed,
-
-            title: Text(todo.title),
-
-            onChanged: (_) {
-
-              ref.read(todoProvider.notifier)
-                  .toggleTodo(todo);
+              return GestureDetector(
+                onLongPress: () async {
+                  showEditDialog(context, todo, ref);
+                },
+                child: TodoItem(todo: todo, ref: ref),
+              );
             },
-
-            secondary: IconButton(
-
-              icon: const Icon(Icons.delete),
-
-              onPressed: () {
-
-                ref.read(todoProvider.notifier)
-                    .deleteTodo(todo.id);
-              },
-            ),
           );
         },
+
+        loading: () => const Center(child: CircularProgressIndicator()),
+
+        error: (error, stack) => Center(child: Text(error.toString())),
       ),
 
       floatingActionButton: FloatingActionButton(
-
         onPressed: () {
-          _showAddDialog(context);
+          showAddDialog(context, ref);
         },
-
         child: const Icon(Icons.add),
       ),
-    );
-  }
-
-  void _showAddDialog(BuildContext context) {
-
-    final controller = TextEditingController();
-
-    showDialog(
-
-      context: context,
-
-      builder: (_) {
-
-        return AlertDialog(
-
-          title: const Text(
-            'Add Todo',
-          ),
-
-          content: TextField(
-            controller: controller,
-          ),
-
-          actions: [
-
-            TextButton(
-
-              onPressed: () {
-
-                Navigator.pop(context);
-              },
-
-              child: const Text('Cancel'),
-            ),
-
-            ElevatedButton(
-
-              onPressed: () async {
-
-                if(controller.text.trim().isNotEmpty){
-
-                  await ref
-                      .read(todoProvider.notifier)
-                      .addTodo(
-                    controller.text.trim(),
-                  );
-                }
-
-                Navigator.pop(context);
-              },
-
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
     );
   }
 }
